@@ -49,3 +49,324 @@
     }
 
     .line-system {
+      color: #ff4d6d;
+      font-size: clamp(1rem, 3.2vw, 1.85rem);
+      font-weight: 700;
+      text-shadow: 0 0 12px rgba(255, 77, 109, 0.75);
+      margin-bottom: 1.2rem;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      border-right: 2px solid #ff4d6d;
+      width: 0;
+      animation: typing 2.2s steps(44, end) forwards, blink 0.75s step-end infinite;
+    }
+
+    .line-status {
+      font-size: clamp(1rem, 3.2vw, 1.85rem);
+      font-weight: 700;
+      margin-bottom: 2.2rem;
+      opacity: 0;
+      animation: fadeIn 0.5s ease 2.2s forwards;
+    }
+
+    .line-status .ready {
+      color: #38e58d;
+      text-shadow: 0 0 12px rgba(56, 229, 141, 0.75);
+    }
+
+    .line-prompt {
+      font-size: clamp(0.95rem, 2.8vw, 1.65rem);
+      font-style: italic;
+      color: #f5f5f5;
+      margin-bottom: 2rem;
+      opacity: 0;
+      animation: fadeIn 0.6s ease 2.6s forwards;
+    }
+
+    .secret-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.9rem;
+      background: linear-gradient(135deg, #8b0024, #b00032);
+      border: 2px solid #ff5c77;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: clamp(0.95rem, 2.6vw, 1.35rem);
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      padding: 1.1rem 2rem;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 50, 90, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      opacity: 0;
+      animation: fadeIn 0.6s ease 3s forwards;
+    }
+
+    .secret-btn:hover {
+      transform: scale(1.03);
+      box-shadow: 0 0 32px rgba(255, 77, 109, 0.8);
+      background: linear-gradient(135deg, #a8002d, #cc003a);
+    }
+
+    .secret-btn svg {
+      width: 1.4em;
+      height: 1.4em;
+      flex-shrink: 0;
+    }
+
+    .hint {
+      margin-top: 1.6rem;
+      font-size: clamp(0.85rem, 2vw, 1.15rem);
+      color: #b8b8b8;
+      opacity: 0;
+      animation: fadeIn 0.6s ease 3.3s forwards;
+    }
+
+    @keyframes typing {
+      from { width: 0; }
+      to { width: 100%; }
+    }
+
+    @keyframes blink {
+      50% { border-color: transparent; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Другий екран (серце зі слів) */
+    #heart-scene {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Екран 1: Термінал -->
+  <div id="intro">
+    <div class="terminal-box">
+      <div class="line-system">[system] Ініціалізація heart.PROTOCOL_v2.0 ...</div>
+      <div class="line-status">[status] <span class="ready">ГОТОВО</span></div>
+      <div class="line-prompt">&gt; Секретне повідомлення для Анюти, відкрий його</div>
+      <button class="secret-btn" id="openBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="2" ry="2"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+        </svg>
+        СЕКРЕТНЕ ПОВІДОМЛЕННЯ
+      </button>
+      <div class="hint">(або просто натисни в будь-якому місці)</div>
+    </div>
+  </div>
+
+  <!-- Екран 2: Серце зі слів -->
+  <div id="heart-scene">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const intro = document.getElementById("intro");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const phrases = [
+      "Я тебе кохаю",
+      "Кохаю тебе, Анюто",
+      "Анюта ❤️",
+      "I love you",
+      "Je t'aime",
+      "Te amo",
+      "Ich liebe dich",
+      "Ti amo",
+      "Eu te amo",
+      "Seni seviyorum",
+      "Kocham cię",
+      "Σ' αγαπώ",
+      "Anh yêu em",
+      "Ik hou van jou",
+      "Jag älskar dig",
+      "Aku cinta kamu",
+      "사랑해",
+      "我爱你",
+      "愛してる"
+    ];
+
+    const colors = [
+      "#ff6b81",
+      "#ff8fa3",
+      "#ffb3c1",
+      "#ff4d6d",
+      "#ffd6de",
+      "#ffffff"
+    ];
+
+    let words = [];
+    let started = false;
+    let startTime = 0;
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      canvas.style.width = window.innerWidth + "px";
+      canvas.style.height = window.innerHeight + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (started) buildHeart();
+    }
+
+    function inHeart(nx, ny) {
+      const x = nx * 1.15;
+      const y = -ny * 1.15 + 0.1;
+      const a = x * x + y * y - 1;
+      return a * a * a - x * x * y * y * y <= 0;
+    }
+
+    function buildHeart() {
+      words = [];
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const size = Math.min(w, h) * 0.88;
+      const cx = w / 2;
+      const cy = h / 2 + size * 0.03;
+
+      const fontSize = Math.max(10, Math.min(18, Math.floor(size / 36)));
+      const rowStep = fontSize * 1.75;
+      const rows = Math.floor(size / rowStep);
+
+      const outline = [];
+      const inside = [];
+
+      for (let r = 0; r <= rows; r++) {
+        const y = cy - size / 2 + r * rowStep;
+        const ny = (y - cy) / (size / 2);
+
+        const stepX = 4;
+        let spans = [];
+        let start = null;
+
+        for (let x = cx - size / 2; x <= cx + size / 2; x += stepX) {
+          const nx = (x - cx) / (size / 2);
+          const insideNow = inHeart(nx, ny);
+          if (insideNow && start === null) {
+            start = x;
+          } else if (!insideNow && start !== null) {
+            spans.push([start, x]);
+            start = null;
+          }
+        }
+        if (start !== null) spans.push([start, cx + size / 2]);
+
+        spans.forEach(([xStart, xEnd]) => {
+          let cursor = xStart;
+          const rowWords = [];
+          while (cursor < xEnd - fontSize * 2) {
+            const text = phrases[Math.floor(Math.random() * phrases.length)];
+            ctx.font = `600 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
+            const tw = ctx.measureText(text).width;
+            if (cursor + tw > xEnd + fontSize * 0.5) break;
+
+            rowWords.push({
+              text,
+              x: cursor + tw / 2,
+              y,
+              fontSize,
+              color: colors[Math.floor(Math.random() * colors.length)],
+              phase: Math.random() * Math.PI * 2,
+              alpha: 0,
+              delay: 0
+            });
+            cursor += tw + fontSize * 0.85;
+          }
+
+          rowWords.forEach((item, idx) => {
+            if (idx === 0 || idx === rowWords.length - 1 || r === 0 || r === rows) {
+              outline.push(item);
+            } else {
+              inside.push(item);
+            }
+          });
+        });
+      }
+
+      outline.forEach((w, i) => {
+        w.delay = (i / Math.max(1, outline.length)) * 1800;
+      });
+      inside.sort(() => Math.random() - 0.5);
+      inside.forEach((w, i) => {
+        w.delay = 1400 + (i / Math.max(1, inside.length)) * 2800;
+      });
+
+      words = [...outline, ...inside];
+    }
+
+    function animate(now) {
+      if (!started) return;
+      const elapsed = now - startTime;
+
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      const pulse = 1 + Math.sin(elapsed * 0.0022) * 0.018;
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(pulse, pulse);
+      ctx.translate(-cx, -cy);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (const item of words) {
+        if (elapsed < item.delay) continue;
+        const progress = Math.min(1, (elapsed - item.delay) / 600);
+        const shimmer = 0.78 + 0.22 * Math.sin(elapsed * 0.003 + item.phase);
+
+        ctx.globalAlpha = progress * shimmer;
+        ctx.font = `600 ${item.fontSize}px "Segoe UI", system-ui, sans-serif`;
+        ctx.fillStyle = item.color;
+        ctx.shadowColor = "rgba(255, 77, 109, 0.75)";
+        ctx.shadowBlur = 8;
+        ctx.fillText(item.text, item.x, item.y);
+      }
+
+      ctx.restore();
+      requestAnimationFrame(animate);
+    }
+
+    function launch() {
+      if (started) return;
+      started = true;
+      tg?.HapticFeedback?.impactOccurred("medium");
+      intro.classList.add("hidden");
+      resize();
+      startTime = performance.now();
+      requestAnimationFrame(animate);
+    }
+
+    intro.addEventListener("click", launch);
+    window.addEventListener("resize", resize);
+    resize();
+  </script>
+</body>
+</html>
